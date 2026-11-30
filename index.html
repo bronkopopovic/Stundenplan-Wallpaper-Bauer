@@ -137,6 +137,19 @@
   .actions .spacer { flex: 1; }
 
   dialog.wide { width: min(880px, calc(100vw - 24px)); }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--empty); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { border: 0; background: none; border-radius: 8px; padding: 6px 2px; font-size: 14px; font-weight: 500; color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.18); font-weight: 650; }
+  .bgopt { margin: -2px 0 14px; }
+  .gradrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .gradrow select { flex: 1; min-width: 8rem; border: 1px solid var(--btn-border); background: var(--bg); border-radius: 10px; padding: 7px 10px; font-size: 15px; }
+  .cpick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  .cpick input[type=color] { width: 46px; height: 34px; border: 1px solid var(--btn-border); border-radius: 10px; padding: 2px; background: var(--bg); cursor: pointer; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .presets button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(128,128,128,.35); padding: 0; }
+  .imgdlg { text-align: center; }
+  .imgdlg p { margin: 0 0 12px; font-size: 15px; }
+  .imgdlg img { display: block; margin: 0 auto 14px; max-width: 100%; max-height: 70vh; border-radius: 22px; -webkit-touch-callout: default; }
   .export { display: flex; gap: 24px; align-items: flex-start; }
   .export .pv { flex: 0 0 auto; display: flex; justify-content: center; }
   #preview { height: min(70vh, 620px); width: auto; aspect-ratio: 1206 / 2622; border-radius: 28px; border: 1px solid var(--border); display: block; }
@@ -223,9 +236,47 @@
     <div class="ctl">
       <h2>iPhone-Wallpaper</h2>
       <label class="field">Modell <select id="exModel"></select></label>
-      <label class="field">Design
+      <div class="field">Hintergrund
+        <div class="seg" id="bgType" role="group" aria-label="Hintergrund">
+          <button type="button" data-v="theme">Standard</button>
+          <button type="button" data-v="color">Farbe</button>
+          <button type="button" data-v="gradient">Verlauf</button>
+          <button type="button" data-v="image">Bild</button>
+        </div>
+      </div>
+      <div class="bgopt" data-for="color">
+        <label class="cpick"><input type="color" id="bgColor"> Farbe wählen</label>
+      </div>
+      <div class="bgopt" data-for="gradient">
+        <div class="presets" id="bgPresets"></div>
+        <div class="gradrow">
+          <label class="cpick" title="Startfarbe"><input type="color" id="bgFrom"></label>
+          <button type="button" class="btn" id="bgSwap" title="Farben tauschen">⇄</button>
+          <label class="cpick" title="Endfarbe"><input type="color" id="bgTo"></label>
+          <select id="bgDir" aria-label="Richtung">
+            <option value="down">↓ Senkrecht</option>
+            <option value="diag">↘ Diagonal</option>
+            <option value="diag2">↗ Diagonal</option>
+            <option value="radial">◎ Radial</option>
+          </select>
+        </div>
+      </div>
+      <div class="bgopt" data-for="image">
+        <div class="gradrow">
+          <button type="button" class="btn" id="bgPick">Bild wählen …</button>
+          <button type="button" class="btn danger" id="bgRemove">Entfernen</button>
+        </div>
+        <input type="file" id="bgFile" accept="image/*" hidden>
+        <label class="field" style="margin-top:10px">Unschärfe
+          <span class="range-row"><input type="range" id="bgBlur" min="0" max="100" step="1"><output id="bgBlurOut"></output></span>
+        </label>
+        <label class="field">Bild abschwächen (Lesbarkeit)
+          <span class="range-row"><input type="range" id="bgDim" min="0" max="80" step="1"><output id="bgDimOut"></output></span>
+        </label>
+      </div>
+      <label class="field">Design (Schrift &amp; Felder)
         <select id="exTheme">
-          <option value="auto">Wie die App</option>
+          <option value="auto">Automatisch</option>
           <option value="light">Hell</option>
           <option value="dark">Dunkel</option>
         </select>
@@ -246,6 +297,13 @@
       </div>
     </div>
   </div>
+</dialog>
+
+<!-- Fallback zum Sichern in Fotos -->
+<dialog id="imgDlg" class="imgdlg">
+  <p>Bild <b>lange drücken</b> → „Zu Fotos hinzufügen“</p>
+  <img id="imgOut" alt="Stundenplan-Wallpaper">
+  <div class="actions"><span class="spacer"></span><button type="button" class="btn primary" data-close>Fertig</button></div>
 </dialog>
 
 <script>
@@ -269,8 +327,8 @@
 
   // Farben fürs Wallpaper
   const WALL = {
-    light: { bg: '#f6f6f8', empty: '#e9e9ed', head: '#e4e4e9', text: '#1c1c1e', muted: '#6e6e73', guide: 'rgba(0,0,0,.28)', guideFill: 'rgba(0,0,0,.08)' },
-    dark:  { bg: '#000000', empty: '#1a1a1c', head: '#26262a', text: '#f5f5f7', muted: '#98989f', guide: 'rgba(255,255,255,.4)', guideFill: 'rgba(255,255,255,.1)' },
+    light: { bg: '#f6f6f8', empty: '#e9e9ed', head: '#e4e4e9', emptyGlass: 'rgba(255,255,255,.5)', headGlass: 'rgba(255,255,255,.78)', shadow: 'rgba(255,255,255,.9)', text: '#1c1c1e', muted: '#6e6e73', mutedGlass: '#3a3a3e', guide: 'rgba(0,0,0,.28)', guideFill: 'rgba(0,0,0,.08)' },
+    dark:  { bg: '#000000', empty: '#1a1a1c', head: '#26262a', emptyGlass: 'rgba(18,18,20,.5)', headGlass: 'rgba(30,30,34,.75)', shadow: 'rgba(0,0,0,.85)', text: '#f5f5f7', muted: '#98989f', mutedGlass: '#c7c7cc', guide: 'rgba(255,255,255,.4)', guideFill: 'rgba(255,255,255,.1)' },
   };
 
   const MODELS = [
@@ -314,17 +372,22 @@
       },
       // Werte aus einem echten Lock-Screen-Screenshot (iPhone, 1206×2622):
       // Uhr endet bei ~23 %, Widgets bei ~32 %, Buttons unten beginnen bei ~87,6 %.
-      export: { model: '1206x2622', theme: 'auto', top: 34, bottom: 14, guides: true },
+      export: {
+        model: '1206x2622', theme: 'auto', top: 34, bottom: 14, guides: true,
+        bg: { type: 'theme', color: '#24324f', from: '#ffd1dc', to: '#c7dcff', dir: 'diag', dim: 25, blur: 0 },
+      },
     };
   }
 
+  function withDefaults(s) {
+    const d = defaultState(), e = s.export || {};
+    return { ...d, ...s, export: { ...d.export, ...e, bg: { ...d.export.bg, ...(e.bg || {}) } } };
+  }
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const s = JSON.parse(raw);
-      const d = defaultState();
-      return { ...d, ...s, export: { ...d.export, ...(s.export || {}) } };
+      return withDefaults(JSON.parse(raw));
     } catch { return defaultState(); }
   }
   let state = load();
@@ -572,8 +635,7 @@
     try {
       const s = JSON.parse(await file.text());
       if (!Array.isArray(s.periods) || typeof s.cells !== 'object') throw new Error();
-      const d = defaultState();
-      state = { ...d, ...s, export: { ...d.export, ...(s.export || {}) } };
+      state = withDefaults(s);
       save(); render();
     } catch { alert('Die Datei ist kein gültiges Stundenplan-Backup.'); }
     e.target.value = '';
@@ -609,12 +671,109 @@
     return text;
   }
 
+  // ---------- Hintergrund ----------
+  const BG_KEY = 'stundenplan.bgimage';
+  let bgImg = null, bgImgLum = 0.5, bgImgVer = 0;
+
+  const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  function drawCover(ctx, img, w, h) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const s = Math.max(w / iw, h / ih);
+    ctx.drawImage(img, (w - iw * s) / 2, (h - ih * s) / 2, iw * s, ih * s);
+  }
+  // Box-Blur in eine Richtung (laufende Summe, Ränder werden verlängert statt ausgeblendet)
+  function boxBlur(src, dst, w, h, r, horizontal) {
+    const len = horizontal ? w : h, lines = horizontal ? h : w;
+    const step = horizontal ? 4 : w * 4, lineStep = horizontal ? w * 4 : 4, div = 2 * r + 1;
+    for (let l = 0; l < lines; l++) {
+      const base = l * lineStep;
+      let sr = 0, sg = 0, sb = 0;
+      for (let i = -r; i <= r; i++) { const p = base + Math.min(len - 1, Math.max(0, i)) * step; sr += src[p]; sg += src[p + 1]; sb += src[p + 2]; }
+      for (let i = 0; i < len; i++) {
+        const o = base + i * step;
+        dst[o] = sr / div; dst[o + 1] = sg / div; dst[o + 2] = sb / div; dst[o + 3] = 255;
+        const a = base + Math.min(len - 1, i + r + 1) * step, d = base + Math.max(0, i - r) * step;
+        sr += src[a] - src[d]; sg += src[a + 1] - src[d + 1]; sb += src[a + 2] - src[d + 2];
+      }
+    }
+  }
+  // Weichzeichnen: 3 Box-Blur-Durchgänge ≈ Gauß. Gerechnet auf einer verkleinerten Kopie
+  // (Radius dort ≤ 6 px), danach weich hochskaliert. Unabhängig von ctx.filter, das Safari nicht kann.
+  let blurCache = { key: '', canvas: null };
+  function imageLayer(w, h, amount) {
+    const k = `${bgImgVer}:${w}x${h}:${amount}`;
+    if (blurCache.key === k) return blurCache.canvas;
+    const full = mkCanvas(w, h);
+    drawCover(full.getContext('2d'), bgImg, w, h);
+    let out = full;
+    if (amount > 0) {
+      const sigma = amount / 100 * w * 0.05;         // max. ~5 % der Breite
+      const s = Math.min(1, 6 / sigma);
+      const sw = Math.max(2, Math.round(w * s)), sh = Math.max(2, Math.round(h * s));
+      const small = mkCanvas(sw, sh), sx = small.getContext('2d');
+      sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+      sx.drawImage(full, 0, 0, sw, sh);
+      const img = sx.getImageData(0, 0, sw, sh);
+      const r = Math.max(1, Math.round(sigma * s));
+      let a = img.data, b = new Uint8ClampedArray(a.length);
+      for (let pass = 0; pass < 3; pass++) {
+        boxBlur(a, b, sw, sh, r, true); boxBlur(b, a, sw, sh, r, false);
+      }
+      sx.putImageData(img, 0, 0);
+      out = mkCanvas(w, h);
+      const ox = out.getContext('2d');
+      ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high';
+      ox.drawImage(small, 0, 0, w, h);
+    }
+    blurCache = { key: k, canvas: out };
+    return out;
+  }
+  function drawBackground(ctx, w, h, theme) {
+    const bg = state.export.bg;
+    if (bg.type === 'color') { ctx.fillStyle = bg.color; ctx.fillRect(0, 0, w, h); return true; }
+    if (bg.type === 'gradient') {
+      let g;
+      if (bg.dir === 'radial') g = ctx.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.hypot(w, h) / 2);
+      else if (bg.dir === 'diag') g = ctx.createLinearGradient(0, 0, w, h);
+      else if (bg.dir === 'diag2') g = ctx.createLinearGradient(0, h, w, 0);
+      else g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, bg.from); g.addColorStop(1, bg.to);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); return true;
+    }
+    if (bg.type === 'image' && bgImg) {
+      ctx.drawImage(imageLayer(w, h, bg.blur), 0, 0);
+      if (bg.dim > 0) {
+        ctx.fillStyle = theme === 'dark' ? `rgba(0,0,0,${bg.dim / 100})` : `rgba(255,255,255,${bg.dim / 100})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+      return true;
+    }
+    ctx.fillStyle = WALL[theme].bg; ctx.fillRect(0, 0, w, h);
+    return false;
+  }
+  function bgLum() {
+    const bg = state.export.bg;
+    if (bg.type === 'color') return hexLum(bg.color);
+    if (bg.type === 'gradient') return (hexLum(bg.from) + hexLum(bg.to)) / 2;
+    if (bg.type === 'image' && bgImg) return bgImgLum;
+    return null;
+  }
+  // „Automatisch“: Standard-Hintergrund → wie die App, sonst nach Helligkeit des Hintergrunds
+  function wallTheme() {
+    const t = state.export.theme;
+    if (t !== 'auto') return t;
+    const l = bgLum();
+    return l == null ? effectiveTheme() : (l > 0.22 ? 'light' : 'dark');
+  }
+
   function drawWallpaper(canvas, opts) {
     const { w, h, theme, top, bottom, guides } = opts;
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
-    const T = WALL[theme];
-    ctx.fillStyle = T.bg; ctx.fillRect(0, 0, w, h);
+    const base = WALL[theme];
+    const custom = drawBackground(ctx, w, h, theme);
+    // Auf eigenem Hintergrund: halbtransparente Felder, damit er durchscheint
+    const T = custom ? { ...base, empty: base.emptyGlass, head: base.headGlass, muted: base.mutedGlass } : base;
 
     const days = visibleDays(), periods = state.periods, n = periods.length;
     const margin = w * 0.045;
@@ -645,6 +804,8 @@
     // Zeitspalte
     const tStart = Math.min(timeW * 0.25, rowH * 0.2), tEnd = tStart * 0.86;
     ctx.textAlign = 'left';
+    ctx.save();
+    if (custom) { ctx.shadowColor = T.shadow; ctx.shadowBlur = w * 0.01; }
     periods.forEach((p, i) => {
       const y = rowY(i);
       ctx.textBaseline = 'top';
@@ -654,6 +815,7 @@
       ctx.fillStyle = T.muted; ctx.font = `400 ${tEnd}px ${FONT}`;
       ctx.fillText(p.end, rx, y + rowH * 0.96);
     });
+    ctx.restore();
 
     // Zellen
     const fsTitle = Math.min(colW * 0.13, rowH * 0.19);
@@ -723,7 +885,7 @@
   function exportOpts(guides) {
     const e = state.export;
     const m = MODELS.find(m => m.id === e.model) || MODELS[0];
-    return { w: m.w, h: m.h, theme: effectiveTheme(e.theme), top: e.top, bottom: e.bottom, guides };
+    return { w: m.w, h: m.h, theme: wallTheme(), top: e.top, bottom: e.bottom, guides };
   }
   function updatePreview() {
     const e = state.export;
@@ -739,6 +901,7 @@
   $('#exportBtn').onclick = () => {
     const e = state.export;
     ex.model.value = e.model; ex.theme.value = e.theme; ex.top.value = e.top; ex.bottom.value = e.bottom; ex.guides.checked = e.guides;
+    syncBgUI();
     updatePreview();
     exportDlg.showModal();
   };
@@ -749,27 +912,143 @@
     });
   }
 
-  function exportBlob() {
-    return new Promise((res) => { const c = document.createElement('canvas'); drawWallpaper(c, exportOpts(false)); c.toBlob(res, 'image/png'); });
+  // ---------- Hintergrund-Bedienung ----------
+  const GRADIENTS = [
+    ['Pfirsich', '#ffd1dc', '#ffe6c4'], ['Himmel', '#c4dbff', '#eaf5ff'], ['Lavendel', '#e2d3ff', '#ffd6ec'],
+    ['Mint', '#c6f1e1', '#e9f7ff'], ['Abend', '#2b1d4e', '#c9587a'], ['Ozean', '#0d2747', '#1f7089'], ['Nacht', '#08080f', '#2a2f4d'],
+  ];
+  const bgEls = { color: $('#bgColor'), from: $('#bgFrom'), to: $('#bgTo'), dir: $('#bgDir'), dim: $('#bgDim'), blur: $('#bgBlur') };
+  for (const [name, from, to] of GRADIENTS) {
+    const b = el('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', 'Verlauf ' + name);
+    b.style.background = `linear-gradient(135deg, ${from}, ${to})`;
+    b.onclick = () => { Object.assign(state.export.bg, { from, to }); bgChanged(); };
+    $('#bgPresets').append(b);
   }
-  // PNG vorab erzeugen, damit "Teilen" ohne await direkt im Klick läuft (Safari verlangt das)
+  function syncBgUI() {
+    const bg = state.export.bg;
+    document.querySelectorAll('#bgType button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === bg.type));
+    document.querySelectorAll('.bgopt').forEach(o => o.hidden = o.dataset.for !== bg.type);
+    for (const [k, input] of Object.entries(bgEls)) input.value = bg[k];
+    $('#bgDimOut').textContent = bg.dim + ' %';
+    $('#bgBlurOut').textContent = bg.blur + ' %';
+    $('#bgRemove').hidden = !bgImg;
+    $('#bgPick').textContent = bgImg ? 'Anderes Bild …' : 'Bild wählen …';
+  }
+  function bgChanged() { save(); syncBgUI(); updatePreview(); }
+  document.querySelectorAll('#bgType button').forEach(b => b.onclick = () => {
+    state.export.bg.type = b.dataset.v;
+    bgChanged();
+    if (b.dataset.v === 'image' && !bgImg) $('#bgFile').click();
+  });
+  for (const [k, input] of Object.entries(bgEls)) {
+    input.addEventListener('input', () => { state.export.bg[k] = input.type === 'range' ? +input.value : input.value; bgChanged(); });
+  }
+  $('#bgSwap').onclick = () => { const bg = state.export.bg; [bg.from, bg.to] = [bg.to, bg.from]; bgChanged(); };
+  $('#bgPick').onclick = () => $('#bgFile').click();
+  $('#bgRemove').onclick = () => {
+    try { localStorage.removeItem(BG_KEY); } catch {}
+    bgImg = null; bgImgVer++; state.export.bg.type = 'theme'; bgChanged();
+  };
+
+  function useImage(src) {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        // mittlere Helligkeit fürs automatische Design
+        const c = mkCanvas(24, 48), x = c.getContext('2d');
+        x.drawImage(img, 0, 0, 24, 48);
+        const d = x.getImageData(0, 0, 24, 48).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += hexLum('#' + ((1 << 24) | (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).slice(1));
+        bgImgLum = sum / (d.length / 4);
+        bgImg = img; bgImgVer++;
+        res(true);
+      };
+      img.onerror = () => res(false);
+      img.src = src;
+    });
+  }
+  // Bild aufs Wallpaper-Format zuschneiden (Mitte) und als JPEG speichern, damit es in den localStorage passt
+  $('#bgFile').onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const ok = await new Promise(r => { img.onload = () => r(true); img.onerror = () => r(false); img.src = url; });
+    URL.revokeObjectURL(url);
+    if (!ok) { alert('Dieses Bild kann der Browser leider nicht öffnen.'); return; }
+    const W = 1320, H = 2868; // größtes Modell; alle iPhones haben fast dasselbe Seitenverhältnis
+    const iw = img.naturalWidth, ih = img.naturalHeight, ratio = W / H;
+    const cropW = iw / ih > ratio ? ih * ratio : iw; // Breite des mittigen Ausschnitts
+    const outW = Math.max(1, Math.min(W, Math.round(cropW))), outH = Math.round(outW / ratio);
+    const c = mkCanvas(outW, outH);
+    drawCover(c.getContext('2d'), img, outW, outH);
+    let data = c.toDataURL('image/jpeg', 0.86);
+    try { localStorage.setItem(BG_KEY, data); }
+    catch {
+      try { data = c.toDataURL('image/jpeg', 0.7); localStorage.setItem(BG_KEY, data); }
+      catch { alert('Das Bild ist zu groß, um es dauerhaft zu speichern. Es wird nur bis zum Neuladen der Seite verwendet.'); }
+    }
+    await useImage(data);
+    state.export.bg.type = 'image';
+    bgChanged();
+  };
+  try {
+    const stored = localStorage.getItem(BG_KEY);
+    if (stored) useImage(stored).then(() => { if (exportDlg.open) { syncBgUI(); updatePreview(); } });
+  } catch {}
+
+  function exportCanvas() { const c = document.createElement('canvas'); drawWallpaper(c, exportOpts(false)); return c; }
+  const exportBlob = () => new Promise((res) => exportCanvas().toBlob(res, 'image/png'));
+  // Synchrone Variante: navigator.share muss ohne vorheriges await direkt im Tap laufen,
+  // sonst verwirft Safari die Nutzergeste.
+  function exportBlobSync() {
+    const bin = atob(exportCanvas().toDataURL('image/png').split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  }
+  // PNG vorab erzeugen, sobald sich die Vorschau ändert
   let cachedBlob = null, blobTimer = 0;
   function scheduleBlob() {
     cachedBlob = null; clearTimeout(blobTimer);
     blobTimer = setTimeout(async () => { cachedBlob = await exportBlob(); }, 250);
   }
   const fileName = () => `stundenplan-wallpaper-${exportOpts().w}x${exportOpts().h}.png`;
-  $('#exDownload').onclick = async () => downloadBlob(await exportBlob(), fileName());
+  $('#exDownload').onclick = async () => downloadBlob(cachedBlob || await exportBlob(), fileName());
 
-  // Teilen (iPhone: „Bild sichern“ → landet direkt in Fotos)
+  // iPhone/iPad: Downloads landen in „Dateien“. In Fotos kommt das Bild nur über
+  // das Teilen-Menü („Bild sichern“) oder per langem Drücken auf ein <img>.
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const shareProbe = new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [shareProbe] })) {
-    $('#exShare').hidden = false;
-    $('#exShare').onclick = async () => {
-      const blob = cachedBlob || await exportBlob();
-      try { await navigator.share({ files: [new File([blob], fileName(), { type: 'image/png' })] }); }
-      catch (err) { if (err.name !== 'AbortError') downloadBlob(blob, fileName()); }
-    };
+  const canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [shareProbe] }));
+
+  function showImage(blob) {
+    const img = $('#imgOut');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    $('#imgDlg').showModal();
+  }
+  async function share() {
+    const blob = cachedBlob || exportBlobSync();
+    if (canShareFiles) {
+      try { await navigator.share({ files: [new File([blob], fileName(), { type: 'image/png' })] }); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    showImage(blob); // Fallback: lange drücken → „Zu Fotos hinzufügen“
+  }
+
+  const shareBtn = $('#exShare'), dlBtn = $('#exDownload');
+  shareBtn.onclick = share;
+  if (isIOS) {
+    shareBtn.hidden = false;
+    shareBtn.textContent = 'In Fotos sichern';
+    shareBtn.classList.add('primary');
+    dlBtn.classList.remove('primary');
+    dlBtn.textContent = 'Als Datei';
+    dlBtn.after(shareBtn);
+  } else if (canShareFiles) {
+    shareBtn.hidden = false;
   }
 
   render();
